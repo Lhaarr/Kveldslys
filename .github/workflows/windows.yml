@@ -1,0 +1,31 @@
+name: Kveldslys Windows
+on:
+  push:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test filter and scheduling
+        run: dotnet run --project windows/Tests -c Release
+      - name: Publish Windows x64
+        run: dotnet publish windows/Kveldslys -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+      - name: Open and close panel
+        shell: pwsh
+        run: |
+          $app = Start-Process ./dist/Kveldslys.exe -ArgumentList '--smoke-test' -PassThru
+          if (!$app.WaitForExit(60000)) { $app.Kill(); throw 'Panel startup timed out' }
+          if ($app.ExitCode -ne 0) { throw "Startup failed: $($app.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kveldslys-Windows-x64
+          path: dist/Kveldslys.exe
+          if-no-files-found: error

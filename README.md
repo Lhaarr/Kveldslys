@@ -1,6 +1,12 @@
 # Kveldslys
 
-Lokal menylinjeapp for macOS 14 eller nyere. Ingen eksterne avhengigheter.
+Kveldslys finnes for macOS og Windows 11.
+
+**Windows 11** · [Nedlasting, oppsett og hurtigtaster](windows/README.md) · [Bygg på GitHub](https://github.com/Lhaarr/Kveldslys/actions/workflows/windows.yml)
+
+## macOS 14 eller nyere
+
+Lokal menylinjeapp uten eksterne avhengigheter.
 
 Klikk på solnedgangen i menylinjen, slå på Kveldslys og juster temperatur og lysstyrke. Første gang er filteret av. Appen husker innstillingene. Tidsplanen gjelder når hovedbryteren er på. Standardperioden er 20.00–07.00. Like klokkeslett betyr hele døgnet.
 
