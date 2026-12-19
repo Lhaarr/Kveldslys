@@ -15,6 +15,12 @@ struct Settings: Codable {
 @MainActor final class Model: NSObject, ObservableObject {
     static let shared = Model()
     private let displays = Displays()
+    private let hardware = Hardware()
+    @Published var antiDither = false { didSet { refresh() } }
+    @Published var fixedLight = false { didSet { refresh(force: true) } }
+    @Published var ditherFailed = false
+    @Published var lightFailed = false
+    var hasError: Bool { failed || ditherFailed || lightFailed }
     @Published var settings = UserDefaults.standard.data(forKey: "settings")
         .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings() {
         didSet {
@@ -52,12 +58,26 @@ struct Settings: Codable {
         else { strength = inSchedule(minute, start: s.start, end: s.end) ? 1 : 0 }
         let on = strength > 0
         let tint = on ? Tint(s.warmth, s.brightness).faded(strength) : .neutral
+        // Lower the backlight before lifting the software filter.
+        let lock = on && fixedLight
+        var lightError = !lock && !hardware.holdBrightness(false)
         let error = !displays.apply(tint, force: force)
+        if lock {
+            let applied = hardware.holdBrightness(!error)
+            lightError = error || !applied
+        }
+        let ditherError = !hardware.suppressDither(on && antiDither)
+        if lightFailed != lightError { lightFailed = lightError }
+        if ditherFailed != ditherError { ditherFailed = ditherError }
         if failed != error { failed = error }
         if active != on { active = on }
     }
 
-    func restore() { _ = displays.apply(.neutral, force: true) }
+    func restore() {
+        _ = hardware.holdBrightness(false)
+        _ = hardware.suppressDither(false)
+        _ = displays.apply(.neutral, force: true)
+    }
 }
 
 final class Delegate: NSObject, NSApplicationDelegate {
@@ -74,7 +94,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     @ObservedObject var model = Model.shared
     var body: some Scene {
-        MenuBarExtra("Kveldslys", systemImage: model.failed ? "exclamationmark.triangle" :
+        MenuBarExtra("Kveldslys", systemImage: model.hasError ? "exclamationmark.triangle" :
                         (model.active ? "sunset.fill" : "sunset")) {
             Panel(model: model)
         }.menuBarExtraStyle(.window)
@@ -99,6 +119,7 @@ struct Panel: View {
     }
 
     @State private var expanded = false
+    @State private var confirmLight = false
     private let cities = [Place("Oslo",59.91,10.75), Place("Stavanger",58.97,5.73),
                           Place("Bergen",60.39,5.32), Place("Trondheim",63.43,10.4),
                           Place("Tromsø",69.65,18.96), Place("Kristiansand",58.15,8)]
@@ -110,6 +131,12 @@ struct Panel: View {
                 Text("Kveldslys").font(.title2.bold())
                 Spacer()
                 Toggle("Aktiver", isOn: $model.settings.enabled).labelsHidden().toggleStyle(.switch)
+            }
+            if model.ditherFailed {
+                Text("Kunne ikke bekrefte dithering på alle skjermkontrollerne.").font(.caption).foregroundStyle(.orange)
+            }
+            if model.lightFailed {
+                Text("Kunne ikke bekrefte baklyset. Sjekk lysstyrken i macOS.").font(.caption).foregroundStyle(.orange)
             }
             if model.failed {
                 Button("Skjermfeil · Prøv igjen") { model.reapply() }
@@ -137,6 +164,10 @@ struct Panel: View {
                 }
             }
             if expanded { options }
+            if model.active && model.fixedLight && !model.lightFailed {
+                Label("Fast baklys · 100 %", systemImage: "sun.max.fill")
+                    .font(.caption).foregroundStyle(.orange)
+            }
             HStack {
                 Text(statusText).foregroundStyle(.secondary)
                 Spacer()
@@ -213,6 +244,21 @@ struct Panel: View {
                 if model.settings.start == model.settings.end { Text("Hele døgnet").font(.caption) }
             }
         }
+        Divider()
+        VStack(alignment: .leading, spacing: 7) {
+            Toggle("Anti-dithering", isOn: $model.antiDither)
+            Toggle("Fast baklys på 100 %", isOn: Binding(get: { model.fixedLight }, set: { on in
+                if on { confirmLight = true } else { model.fixedLight = false }
+            }))
+            .alert("Bruke full maskinvarelysstyrke?", isPresented: $confirmLight) {
+                Button("Avbryt", role: .cancel) {}
+                Button("Bruk fast baklys") { model.fixedLight = true }
+            } message: {
+                Text("Den innebygde skjermen kan bli mye lysere og bruke mer strøm. Kveldslys setter baklyset tilbake til 100 % hvert femte sekund ved behov. Dim med appens skyveknapp. PWM-flimmer kan fortsatt forekomme.")
+            }
+            Text("Følger filteret til du avslutter appen. Fast baklys kan ikke garantere flimmerfri skjerm.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.toggleStyle(.switch).controlSize(.small)
         Text("⌃⌥⌘ + K   Av/på     ← →   Varme     ↑ ↓   Lys").font(.caption)
         if model.shortcutError { Text("En eller flere snarveier er i bruk.").font(.caption) }
     }

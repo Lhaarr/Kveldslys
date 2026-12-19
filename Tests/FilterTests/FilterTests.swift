@@ -39,3 +39,39 @@ import Foundation
     #expect(Tint(1900,65).faded(0) == .neutral)
     #expect(Tint(1900,65).faded(0.5) == Tint(4200,82.5))
 }
+
+@Test func hardwareSession() {
+    var value = 45
+    var saved: Int?
+    var device = DeviceOverride<Int>()
+    var writes = 0
+    func update(_ target: Int?, allow: Bool = true) -> Bool {
+        device.reconcile(target: target, read: { value }, write: { next in
+            #expect(saved == 45)
+            writes += 1
+            if allow { value = next }
+            return true
+        }, matches: ==, save: { saved = $0 })
+    }
+    #expect(update(100))
+    #expect(update(100))
+    #expect(writes == 1)
+    value = 60
+    #expect(update(100))
+    #expect(value == 100)
+    #expect(!update(nil, allow: false))
+    #expect(saved == 45)
+    device = DeviceOverride(original: saved)
+    #expect(update(nil))
+    #expect(value == 45)
+    #expect(saved == nil)
+}
+
+@Test func unsupportedDriver() {
+    var device = DeviceOverride<Bool>()
+    let ok = device.reconcile(target: false, read: { nil }, write: { _ in
+        Issue.record("Unexpected write")
+        return false
+    }, matches: ==, save: { _ in Issue.record("Unexpected save") })
+    #expect(!ok)
+}

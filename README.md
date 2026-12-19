@@ -19,7 +19,7 @@ Avslutt kjørende versjon før du installerer en ny lokal kopi.
 
 ## Skjermstøtte
 
-CoreGraphics leser hver skjerms fargetabell og skalerer RGB-kanalene. Kelvin-verdiene er omtrentlige. Dimming endrer pikselverdiene og lar baklyset stå. Appen styrer ikke PWM eller temporal dithering. HDR, Night Shift, True Tone og annen fargestyring kan påvirke resultatet.
+CoreGraphics leser hver skjerms fargetabell og skalerer RGB-kanalene. Kelvin-verdiene er omtrentlige. Dimming endrer pikselverdiene og lar baklyset stå. Se egne maskinvarevalg nedenfor. HDR, Night Shift, True Tone og annen fargestyring kan påvirke resultatet.
 
 Slå av filteret eller velg Avslutt for å gjenopprette tabellene på tilkoblede skjermer. Ved tvungen avslutning kan gjenopprettingen utebli. Logg ut og inn igjen hvis skjermen blir stående med feil farger.
 
@@ -31,6 +31,13 @@ Solmodus beregner solhøyden lokalt med NOAAs tilnærming. Fra solnedgang (−0,
 
 Hold Ctrl + Tilvalg + Kommando og trykk K for å slå hovedbryteren av eller på. Venstre pil gir varmere skjerm, høyre kaldere. Opp og ned endrer lysstyrken i trinn på fem prosentpoeng. Snarveiene endrer målnivået og følger tidsplanen.
 
-## Flimmer
+## Maskinvarevalg i tannhjulmenyen
 
-IOKit har konstanter for dithering, og enkelte Apple Silicon-drivere viser en enableDither-egenskap. Den alene bekrefter ingen bestemt type dithering eller støtte for å slå den av. Appen endrer ingen driverinnstillinger. Måling av fysisk flimmer krever separat utstyr.
+Begge valgene starter avslått, følger aktivt filter og gjelder til appen avsluttes.
+
+- **Anti-dithering** setter `enableDither` til av på alle tilgjengelige IOMobileFramebufferShim-kontrollere. Appen leser verdien tilbake. Dette påvirker driveren, og en ekstern skjerm kan fortsatt bruke egen dithering. Fargeoverganger kan vise tydeligere trinn.
+- **Fast baklys på 100 %** setter maskinvarelysstyrken på den innebygde skjermen til maks. Bekreft først og juster deretter lysstyrken i Kveldslys. Skjermen kan bli mye lysere og bruke mer strøm. Modusen kontrollerer nivået hvert femte sekund og etter vekking. Den kan overstyre lysstyrketastene og automatisk lysstyrke. Slå av automatisk lysstyrke i macOS hvis nivået varierer. Kveldslys endrer ikke denne systeminnstillingen.
+
+Fast baklys gir et fast settpunkt og programvaredimming. Det slår ikke av PWM-kretsen eller lokal dimming på XDR-paneler. Driververdier viser ikke lysutbyttet over tid. Bekreftelse av fysisk flimmer krever måling, for eksempel med fotodiode og oscilloskop.
+
+Når filteret blir inaktivt eller appen avsluttes normalt, forsøker Kveldslys å gjenopprette verdiene fra før aktivering. Ved tvungen avslutning starter du appen igjen for et nytt gjenopprettingsforsøk i samme macOS-økt. Ved feil kan du justere lysstyrken manuelt etter avslutning og starte Mac-en på nytt. Funksjonene bruker udokumenterte grensesnitt i IOKit og DisplayServices og kan slutte å virke etter macOS-oppdateringer.
