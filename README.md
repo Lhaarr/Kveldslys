@@ -4,6 +4,10 @@ Lokal menylinjeapp for macOS 14 eller nyere. Ingen eksterne avhengigheter.
 
 Klikk på solnedgangen i menylinjen, slå på Kveldslys og juster temperatur og lysstyrke. Første gang er filteret av. Appen husker innstillingene. Tidsplanen gjelder når hovedbryteren er på. Standardperioden er 20.00–07.00. Like klokkeslett betyr hele døgnet.
 
+## Start ved innlogging
+
+Med appen installert i `~/Applications` kjører du `./login.sh install` én gang. Da åpner macOS Kveldslys i menylinjen med filteret av ved hver innlogging. Temperatur, lysstyrke og tidsplan beholdes. Manuell oppstart bruker sist lagrede innstillinger. Kjør `./login.sh remove` for å fjerne automatisk start.
+
 ## Utvikling
 
 Åpne Package.swift i Xcode, eller kjør fra prosjektmappen med Swift 6.

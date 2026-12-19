@@ -10,6 +10,12 @@ struct Settings: Codable {
     var end = 7 * 60
     var warmth = 3400.0
     var brightness = 85.0
+
+    static func load(data: Data?, arguments: [String]) -> Settings {
+        var settings = data.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        if arguments.contains("--login") { settings.enabled = false }
+        return settings
+    }
 }
 
 @MainActor final class Model: NSObject, ObservableObject {
@@ -21,8 +27,9 @@ struct Settings: Codable {
     @Published var ditherFailed = false
     @Published var lightFailed = false
     var hasError: Bool { failed || ditherFailed || lightFailed }
-    @Published var settings = UserDefaults.standard.data(forKey: "settings")
-        .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings() {
+    @Published var settings = Settings.load(
+        data: UserDefaults.standard.data(forKey: "settings"), arguments: CommandLine.arguments
+    ) {
         didSet {
             UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: "settings")
             refresh()
