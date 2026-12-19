@@ -22,9 +22,10 @@ struct Settings: Codable {
     static let shared = Model()
     private let displays = Displays()
     private let hardware = Hardware()
-    @Published var antiDither = false { didSet { refresh() } }
+    @Published var antiDither = CommandLine.arguments.contains("--resume-anti-dither") { didSet { refresh() } }
     @Published var fixedLight = false { didSet { refresh(force: true) } }
     @Published var ditherFailed = false
+    @Published private(set) var lightMode = BacklightMode.off
     @Published var lightFailed = false
     var hasError: Bool { failed || ditherFailed || lightFailed }
     @Published var settings = Settings.load(
@@ -66,7 +67,10 @@ struct Settings: Codable {
         let on = strength > 0
         let tint = on ? Tint(s.warmth, s.brightness).faded(strength) : .neutral
         // Lower the backlight before lifting the software filter.
-        let lock = on && fixedLight
+        let mode = BacklightMode(requested: fixedLight, filterActive: on,
+                                 onAC: fixedLight && on && Power.onAC)
+        if lightMode != mode { lightMode = mode }
+        let lock = mode == .fixed
         var lightError = !lock && !hardware.holdBrightness(false)
         let error = !displays.apply(tint, force: force)
         if lock {
@@ -89,6 +93,7 @@ struct Settings: Codable {
 
 final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Power.observe()
         Model.shared.shortcutError = !Shortcuts.install()
         Model.shared.reapply()
     }
@@ -171,7 +176,10 @@ struct Panel: View {
                 }
             }
             if expanded { options }
-            if model.active && model.fixedLight && !model.lightFailed {
+            if model.lightMode == .paused && !model.lightFailed {
+                Label("Fast baklys på pause · Venter på lader", systemImage: "battery.50")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if model.lightMode == .fixed && !model.lightFailed {
                 Label("Fast baklys · 100 %", systemImage: "sun.max.fill")
                     .font(.caption).foregroundStyle(.orange)
             }
@@ -254,14 +262,14 @@ struct Panel: View {
         Divider()
         VStack(alignment: .leading, spacing: 7) {
             Toggle("Anti-dithering", isOn: $model.antiDither)
-            Toggle("Fast baklys på 100 %", isOn: Binding(get: { model.fixedLight }, set: { on in
+            Toggle("Fast baklys på 100 % med lader", isOn: Binding(get: { model.fixedLight }, set: { on in
                 if on { confirmLight = true } else { model.fixedLight = false }
             }))
             .alert("Bruke full maskinvarelysstyrke?", isPresented: $confirmLight) {
                 Button("Avbryt", role: .cancel) {}
                 Button("Bruk fast baklys") { model.fixedLight = true }
             } message: {
-                Text("Den innebygde skjermen kan bli mye lysere og bruke mer strøm. Kveldslys setter baklyset tilbake til 100 % hvert femte sekund ved behov. Dim med appens skyveknapp. PWM-flimmer kan fortsatt forekomme.")
+                Text("Når Mac-en går på strøm fra laderen, kan skjermen bli mye lysere og bruke mer strøm. På batteri gjenopprettes tidligere lysstyrke. Fast baklys slås på igjen når du kobler til laderen. Dim med appens skyveknapp. PWM-flimmer kan fortsatt forekomme.")
             }
             Text("Følger filteret til du avslutter appen. Fast baklys kan ikke garantere flimmerfri skjerm.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

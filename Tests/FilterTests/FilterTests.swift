@@ -75,3 +75,29 @@ import Foundation
     }, matches: ==, save: { _ in Issue.record("Unexpected save") })
     #expect(!ok)
 }
+
+@Test func backlightPowerChanges() {
+    var level = 45
+    var device = DeviceOverride<Int>()
+    func update(ac: Bool, requested: Bool = true, active: Bool = true) -> BacklightMode {
+        let mode = BacklightMode(requested: requested, filterActive: active, onAC: ac)
+        let ok = device.reconcile(target: mode == .fixed ? 100 : nil, read: { level },
+                                  write: { level = $0; return true }, matches: ==, save: { _ in })
+        #expect(ok)
+        return mode
+    }
+    #expect(update(ac: true, requested: false) == .off)
+    #expect(update(ac: true, active: false) == .off)
+    #expect(level == 45)
+    #expect(update(ac: true) == .fixed)
+    #expect(level == 100)
+    #expect(update(ac: false) == .paused)
+    #expect(level == 45)
+    level = 32
+    #expect(update(ac: false) == .paused)
+    #expect(level == 32)
+    #expect(update(ac: true) == .fixed)
+    #expect(level == 100)
+    #expect(update(ac: true, active: false) == .off)
+    #expect(level == 32)
+}
