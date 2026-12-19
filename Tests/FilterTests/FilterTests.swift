@@ -20,3 +20,22 @@ import Filter
         previous = rgb
     }
 }
+
+import Foundation
+
+@Test func twilight() throws {
+    let oslo = Place("Oslo", 59.91, 10.75)
+    let tromso = Place("Tromsø", 69.65, 18.96)
+    func date(_ s: String) throws -> Date { try Date(s, strategy: .iso8601) }
+    let day = try date("2026-12-21T11:00:00Z")
+    let dusk = try date("2026-12-21T14:30:00Z")
+    let night = try date("2026-12-21T16:00:00Z")
+    #expect(oslo.strength(at: day) == 0)
+    #expect((0.01...0.99).contains(oslo.strength(at: dusk)))
+    #expect(oslo.strength(at: night) == 1)
+    #expect(tromso.strength(at: day) > 0)
+    let summer = try date("2026-06-21T22:45:00Z")
+    #expect(tromso.strength(at: summer) == 0)
+    #expect(Tint(1900,65).faded(0) == .neutral)
+    #expect(Tint(1900,65).faded(0.5) == Tint(4200,82.5))
+}
